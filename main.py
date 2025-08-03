@@ -51,22 +51,27 @@ def get_brokee_reply(message_text):
 
 # Check latest DMs and reply
 def check_and_reply_to_dms():
-    dms = api.get_direct_messages()
-    print(f"Fetched {len(dms)} DMs")
+    try:
+        dms = api.get_direct_messages()
+        print(f"Fetched {len(dms)} DMs")
 
-    for dm in dms:
-        sender_id = dm.message_create['sender_id']
-        text = dm.message_create['message_data']['text']
+        for dm in dms:
+            sender_id = dm.message_create['sender_id']
+            text = dm.message_create['message_data']['text']
 
-        if sender_id != api.verify_credentials().id_str:  # Don't reply to self
-            reply = get_brokee_reply(text)
-            api.send_direct_message(recipient_id=sender_id, text=reply)
-            print(f"Replied to DM from {sender_id}: {reply}")
-            break  # To avoid sending duplicates on each run
+            if sender_id != api.verify_credentials().id_str:  # Don't reply to self
+                reply = get_brokee_reply(text)
+                api.send_direct_message(recipient_id=sender_id, text=reply)
+                print(f"Replied to DM from {sender_id}: {reply}")
+                break  # To avoid sending duplicates on each run
+    except tweepy.TweepyException as e:
+        print(f"Twitter API Error: {e}")
+    except Exception as e:
+        print(f"General Error: {e}")
 
 
 # Run the DM check every time the app reloads
-check_and_reply_to_dms()
+# check_and_reply_to_dms()  # Commented out due to API restrictions
 
 # Run web server
 if __name__ == "__main__":
