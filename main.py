@@ -1,5 +1,5 @@
 import os
-import openai
+from openai import OpenAI
 import tweepy
 from flask import Flask
 
@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # Auth for OpenAI
-openai.api_key = os.getenv("OPENAI_API_KEY")
+client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
 # Auth for Twitter
 auth = tweepy.OAuth1UserHandler(
@@ -33,7 +33,7 @@ def get_brokee_reply(message_text):
     Someone just sent this message: "{message_text}". 
     Reply in 1–2 sentences, funny but helpful. Stay on topic."""
 
-    response = openai.ChatCompletion.create(
+    response = client.chat.completions.create(
         model="gpt-4",
         messages=[
             {"role": "system", "content": "You are Brokee, an AI real estate assistant."},
@@ -43,7 +43,7 @@ def get_brokee_reply(message_text):
         max_tokens=100
     )
 
-    return response['choices'][0]['message']['content']
+    return response.choices[0].message.content
 
 # Check latest DMs and reply
 def check_and_reply_to_dms():
