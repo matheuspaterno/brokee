@@ -51,7 +51,6 @@ def check_and_reply_to_dms():
     for dm in dms:
         sender_id = dm.message_create['sender_id']
         text = dm.message_create['message_data']['text']
-        message_id = dm.id
 
         if sender_id != api.verify_credentials().id_str:  # Don't reply to self
             reply = get_brokee_reply(text)
