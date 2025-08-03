@@ -53,7 +53,7 @@ def check_and_reply_to_dms():
         text = dm.message_create['message_data']['text']
         message_id = dm.id
 
-        if sender_id != api.me().id:  # Don't reply to self
+        if sender_id != api.verify_credentials().id_str:  # Don't reply to self
             reply = get_brokee_reply(text)
             api.send_direct_message(recipient_id=sender_id, text=reply)
             print(f"Replied to DM from {sender_id}: {reply}")
