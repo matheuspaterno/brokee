@@ -2,31 +2,27 @@ import os
 from openai import OpenAI
 import tweepy
 from flask import Flask
-
-# Load environment variables
 from dotenv import load_dotenv
 
 load_dotenv()
 
-# Auth for OpenAI
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
-
-# Auth for Twitter
-auth = tweepy.OAuth1UserHandler(os.getenv("TWITTER_API_KEY"),
-                                os.getenv("TWITTER_API_SECRET"),
-                                os.getenv("TWITTER_ACCESS_TOKEN"),
-                                os.getenv("TWITTER_ACCESS_SECRET"))
-api = tweepy.API(auth)
-
 # Set up Flask app
 app = Flask(__name__)
 
+# Auth for OpenAI
+client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
-# Basic homepage (to keep Replit alive via UptimeRobot)
-@app.route('/')
-def home():
-    return "Brokee is live."
+# Auth for Twitter API v2
+twitter_client = tweepy.Client(
+    bearer_token=os.getenv("TWITTER_BEARER_TOKEN"),
+    consumer_key=os.getenv("TWITTER_API_KEY"),
+    consumer_secret=os.getenv("TWITTER_API_SECRET"),
+    access_token=os.getenv("TWITTER_ACCESS_TOKEN"),
+    access_token_secret=os.getenv("TWITTER_ACCESS_SECRET")
+)
 
+# Twitter username of your bot (update if your handle is different)
+BOT_USERNAME = "BrokeeAI"
 
 # Brokee logic
 def get_brokee_reply(message_text):
@@ -48,31 +44,47 @@ def get_brokee_reply(message_text):
 
     return response.choices[0].message.content
 
-
-# Check latest DMs and reply
-def check_and_reply_to_dms():
+# Check and reply to recent mention
+def check_and_reply_to_mentions():
     try:
-        dms = api.get_direct_messages()
-        print(f"Fetched {len(dms)} DMs")
+        # Get your bot user ID first
+        bot_user = twitter_client.get_user(username=BOT_USERNAME)
+        bot_id = bot_user.data.id
 
-        for dm in dms:
-            sender_id = dm.message_create['sender_id']
-            text = dm.message_create['message_data']['text']
+        # Fetch the most recent mention
+        mentions = twitter_client.get_users_mentions(id=bot_id, max_results=5)
 
-            if sender_id != api.verify_credentials().id_str:  # Don't reply to self
+        if mentions.data:
+            for mention in mentions.data:
+                tweet_id = mention.id
+                text = mention.text
+                user = mention.author_id
+
+                # Get user info (screen name) to tag in reply
+                user_info = twitter_client.get_user(id=user)
+                screen_name = user_info.data.username
+
+                # Get reply
                 reply = get_brokee_reply(text)
-                api.send_direct_message(recipient_id=sender_id, text=reply)
-                print(f"Replied to DM from {sender_id}: {reply}")
-                break  # To avoid sending duplicates on each run
-    except tweepy.TweepyException as e:
-        print(f"Twitter API Error: {e}")
+
+                # Post reply
+                twitter_client.create_tweet(
+                    text=f"@{screen_name} {reply}",
+                    in_reply_to_tweet_id=tweet_id
+                )
+                print(f"Replied to @{screen_name}: {reply}")
+        else:
+            print("No mentions found.")
     except Exception as e:
-        print(f"General Error: {e}")
+        print(f"Error: {e}")
 
+# Keep Replit alive
+@app.route('/')
+def home():
+    return "Brokee is live (v2)."
 
-# Run the DM check every time the app reloads
-# check_and_reply_to_dms()  # Commented out due to API restrictions
+# Run on startup
+check_and_reply_to_mentions()
 
-# Run web server
 if __name__ == "__main__":
-    app.run(host='0.0.0.0', port=81)
+    app.run(host="0.0.0.0", port=81)
